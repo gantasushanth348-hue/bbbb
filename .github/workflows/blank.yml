@@ -1,0 +1,62 @@
+import openai
+import random
+
+# Initialize your API key
+client = openai.OpenAI(api_key="sushanth is the best")
+
+class MafiaGame:
+    def __init__(self, player_names):
+        self.players = {name: {"role": "Villager", "alive": True} for name in player_names}
+        self.history = []
+        
+    def assign_roles(self):
+        # Assign 1 Mafia randomly
+        mafia_name = random.choice(list(self.players.keys()))
+        self.players[mafia_name]["role"] = "Mafia"
+        print(f"Game Started! {len(self.players)} players are in.")
+
+    def get_ai_action(self, player_name, prompt_type):
+        role = self.players[player_name]["role"]
+        alive_list = [p for p, stats in self.players.items() if stats["alive"]]
+        
+        # The prompt tells the AI who they are and what is happening
+        system_prompt = f"You are {player_name}, a {role} in a game of Mafia. Players alive: {alive_list}."
+        user_prompt = f"It is the {prompt_type} phase. Respond with your dialogue or vote."
+
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ]
+        )
+        return response.choices[0].message.content
+
+    def play_round(self):
+        # 1. Discussion Phase
+        print("\n--- Day Phase: Discussion ---")
+        for name, stats in self.players.items():
+            if stats["alive"]:
+                speech = self.get_ai_action(name, "discussion")
+                print(f"{name}: {speech}")
+                self.history.append(f"{name} said: {speech}")
+
+        # 2. Voting Phase
+        print("\n--- Day Phase: Voting ---")
+        votes = {}
+        for name, stats in self.players.items():
+            if stats["alive"]:
+                vote = self.get_ai_action(name, "voting (respond with just a name)")
+                votes[vote] = votes.get(vote, 0) + 1
+        
+        # Simple logic to eliminate the player with most votes
+        eliminated = max(votes, key=votes.get)
+        if eliminated in self.players:
+            self.players[eliminated]["alive"] = False
+            print(f"The town has voted to eliminate {eliminated}!")
+
+# Example Execution
+game = MafiaGame(["Alice", "Bob", "Charlie", "Dave"])
+game.assign_roles()
+game.play_round()
+
